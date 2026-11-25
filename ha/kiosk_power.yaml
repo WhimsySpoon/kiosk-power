@@ -1,0 +1,50 @@
+# Proposed Home Assistant config for Kiosk Power — NOT applied.
+# Put the token in secrets.yaml as:
+#   hallway_kiosk_power_auth: "Bearer <token from the app>"
+# switch.hallway_kiosk_power is a placeholder for the smart switch.
+
+rest_command:
+  hallway_kiosk_shutdown:
+    url: "http://10.0.5.32:2325/shutdown"
+    method: POST
+    headers:
+      Authorization: !secret hallway_kiosk_power_auth
+    timeout: 10
+
+rest:
+  - resource: "http://10.0.5.32:2325/status"
+    headers:
+      Authorization: !secret hallway_kiosk_power_auth
+    scan_interval: 60
+    timeout: 5
+    binary_sensor:
+      - name: "Hallway Kiosk Shutdown Ready"
+        unique_id: hallway_kiosk_shutdown_ready
+        value_template: "{{ value_json.shizuku == 'ready' }}"
+        device_class: connectivity
+
+script:
+  hallway_kiosk_power_off:
+    alias: "Hallway Kiosk - Shut Down and Power Off"
+    mode: single
+    sequence:
+      - action: rest_command.hallway_kiosk_shutdown
+        continue_on_error: true
+        response_variable: shutdown
+      # Wait for Kiosk Satellite to drop off (Android has shut down)…
+      - wait_template: "{{ is_state('light.hallway_kiosk_screen', 'unavailable') }}"
+        timeout: "00:01:30"
+        continue_on_timeout: true
+      # …then give the storage a moment to finish before cutting power.
+      - delay: "00:00:20"
+      - action: switch.turn_off
+        target:
+          entity_id: switch.hallway_kiosk_power
+
+  hallway_kiosk_power_on:
+    alias: "Hallway Kiosk - Power On"
+    mode: single
+    sequence:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.hallway_kiosk_power

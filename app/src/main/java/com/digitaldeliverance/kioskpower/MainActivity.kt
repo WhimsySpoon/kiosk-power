@@ -24,6 +24,7 @@ class MainActivity : Activity() {
     private lateinit var statusView: TextView
     private lateinit var addressView: TextView
     private lateinit var tokenView: TextView
+    private lateinit var bootView: TextView
 
     private val binderListener = Shizuku.OnBinderReceivedListener { runOnUiThread { refresh() } }
     private val binderDeadListener = Shizuku.OnBinderDeadListener { runOnUiThread { refresh() } }
@@ -54,6 +55,7 @@ class MainActivity : Activity() {
         statusView = tv(18f); col.addView(statusView)
         addressView = tv(18f); col.addView(addressView)
         tokenView = tv(16f).apply { typeface = android.graphics.Typeface.MONOSPACE }; col.addView(tokenView)
+        bootView = tv(16f); col.addView(bootView)
 
         col.addView(button("Grant Shizuku permission") {
             try {
@@ -61,6 +63,12 @@ class MainActivity : Activity() {
                 else if (Shell.state() == "ready") toast("Already granted")
                 else Shizuku.requestPermission(1)
             } catch (e: Throwable) { toast("Shizuku error: ${e.message}") }
+        })
+        col.addView(button("Let it restart Shizuku after boot") {
+            Thread {
+                val r = WirelessDebugKeeper.grantViaShizuku(this)
+                runOnUiThread { toast(r); refresh() }
+            }.start()
         })
         col.addView(button("Copy token") {
             getSystemService(ClipboardManager::class.java)
@@ -108,6 +116,11 @@ class MainActivity : Activity() {
         }
         addressView.text = "Home Assistant URL: http://${ipAddress() ?: "<tablet-ip>"}:${Prefs.port(this)}"
         tokenView.text = "Token: ${Prefs.token(this)}"
+        bootView.text = "After boot: " +
+            (if (WirelessDebugKeeper.canWriteSecure(this)) "can turn Wireless debugging back on ✓" else "can't turn Wireless debugging back on — tap the button below") +
+            "\nWireless debugging: " + (if (WirelessDebugKeeper.wirelessDebugging(this)) "on" else "off") +
+            " · USB debugging: " + (if (WirelessDebugKeeper.usbDebugging(this)) "on" else "off") +
+            "\nLast boot step: " + WirelessDebugKeeper.lastAction
     }
 
     private fun ipAddress(): String? {

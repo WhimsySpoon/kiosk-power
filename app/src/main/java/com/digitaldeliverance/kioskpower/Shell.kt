@@ -42,6 +42,21 @@ object Shell {
         }
     }
 
+    /** Runs a command and waits up to [timeoutMs] for it; returns exit code and output. */
+    fun runSync(cmd: String, timeoutMs: Long = 10_000): Pair<Int, String> {
+        val p = newProcess(arrayOf("sh", "-c", cmd))
+        val out = StringBuilder()
+        val t1 = thread(isDaemon = true) { out.append(p.inputStream.bufferedReader().readText()) }
+        val t2 = thread(isDaemon = true) { out.append(p.errorStream.bufferedReader().readText()) }
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            try { val code = p.exitValue(); t1.join(500); t2.join(500); return code to out.toString().trim() }
+            catch (e: IllegalThreadStateException) { Thread.sleep(100) }
+        }
+        p.destroy()
+        return -1 to "timed out"
+    }
+
     // Shizuku.newProcess is private in API 13 but still present; reflection on the
     // library's own class isn't a hidden-API call.
     private fun newProcess(cmd: Array<String>): Process {

@@ -38,6 +38,7 @@ class PowerService : Service() {
             startForeground(1, n)
         }
         server = HttpServer(Prefs.port(this), ::handle).also { it.start() }
+        WirelessDebugKeeper.start(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_STICKY
@@ -58,7 +59,7 @@ class PowerService : Service() {
     private fun status(): String {
         val uid = Shell.uid()
         val ver = Shell.version()
-        return """{"shizuku":"${Shell.state()}","shizuku_uid":${uid ?: "null"},"shizuku_version":${ver ?: "null"},"uptime_s":${SystemClock.elapsedRealtime() / 1000},"app_version":"${BuildConfigShim.VERSION}"}"""
+        return """{"shizuku":"${Shell.state()}","shizuku_uid":${uid ?: "null"},"shizuku_version":${ver ?: "null"},"uptime_s":${SystemClock.elapsedRealtime() / 1000},"wireless_debugging":${WirelessDebugKeeper.wirelessDebugging(this)},"can_write_secure_settings":${WirelessDebugKeeper.canWriteSecure(this)},"keeper":"${WirelessDebugKeeper.lastAction.replace("\"", "'")}","app_version":"${BuildConfigShim.VERSION}"}"""
     }
 
     private fun handle(req: Request): Response {
